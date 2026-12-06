@@ -1,0 +1,33 @@
+# Render Blueprint: the 24×7 worker that reads uploaded notes.
+# The web app runs on Vercel; the database, auth and files on Supabase.
+services:
+  - type: worker
+    name: dream-tutor-worker
+    runtime: docker
+    dockerfilePath: ./worker/Dockerfile
+    dockerContext: .
+    region: singapore # nearest Render region to Supabase ap-south-1
+    plan: starter
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AI_PROVIDER
+        value: gemini
+      # Supabase → Project Settings → Database → Connection string (session pooler, port 5432)
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      # Secret: never expose to the browser or Vercel's NEXT_PUBLIC_* variables
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      # Google AI Studio key on a billing-enabled (paid tier) project
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OCR_PAGES_PER_DAY
+        value: "60"
+      - key: TOPIC_MIN_SCORE
+        value: "0.55"
+      - key: CONCURRENCY
+        value: "2"

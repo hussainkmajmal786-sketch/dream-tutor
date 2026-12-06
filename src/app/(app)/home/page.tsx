@@ -5,13 +5,16 @@ import { requireUser } from "@/lib/auth";
 import { KIND_LABEL, type UploadRow } from "@/lib/db-types";
 import { formatBytes } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { isInProgress, uploadStatus, type StatusView } from "@/lib/upload-status";
+import { AutoRefresh } from "./auto-refresh";
 
 export const metadata: Metadata = { title: "Home" };
 
-const STATUS_LABEL: Record<UploadRow["status"], string> = {
-  pending: "Not finished",
-  uploaded: "Waiting to be read",
-  failed: "Upload failed",
+const TONE: Record<StatusView["tone"], string> = {
+  ok: "text-ok",
+  bad: "text-bad",
+  busy: "text-ink",
+  muted: "text-ink-soft", // ink-faint is under 4.5:1 on paper: too faint for status text
 };
 
 async function HomeContent() {
@@ -21,7 +24,9 @@ async function HomeContent() {
     supabase.from("student_subjects").select("subjects(id, name, sort)"),
     supabase
       .from("uploads")
-      .select("id, subject_id, kind, original_name, size_bytes, status, created_at, subjects(name)")
+      .select(
+        "id, subject_id, kind, original_name, size_bytes, status, processing, processing_error, page_count, low_confidence, created_at, subjects(name)",
+      )
       .order("created_at", { ascending: false })
       .limit(5),
   ]);
@@ -33,6 +38,8 @@ async function HomeContent() {
     .sort((a, b) => a.sort - b.sort);
   type Recent = UploadRow & { subjects: { name: string } | null };
   const recent = (uploads ?? []) as unknown as Recent[];
+  const anyRead = recent.some((u) => u.status === "uploaded" && u.processing === "ready");
+  const anyQueued = recent.some(isInProgress);
 
   return (
     <>
@@ -41,10 +48,15 @@ async function HomeContent() {
           Made for you
         </h1>
         <div className="sheet mt-3 px-4 py-5">
-          {recent.some((u) => u.status === "uploaded") ? (
+          {anyRead ? (
             <p>
-              Your notes are in the queue. Audio classes and quizzes will appear here once lesson-making is switched on
-              for the pilot.
+              Your notes have been read. Audio classes and quizzes will appear here once
+              lesson-making is switched on for the pilot.
+            </p>
+          ) : anyQueued ? (
+            <p>
+              Your notes are in the queue to be read. Audio classes and quizzes will appear here once lesson-making is
+              switched on for the pilot.
             </p>
           ) : (
             <>
@@ -85,23 +97,28 @@ async function HomeContent() {
         )}
       </section>
 
+      {anyQueued && <AutoRefresh />}
       {recent.length > 0 && (
         <section className="mt-10" aria-labelledby="recent">
           <h2 id="recent" className="text-lg font-bold">
             Recent uploads
           </h2>
           <ul className="sheet mt-3">
-            {recent.map((u) => (
-              <li key={u.id} className="border-b border-grid px-4 py-3 last:border-0">
-                <p className="truncate font-bold">{u.original_name}</p>
-                <p className="text-sm text-ink-soft">
-                  {u.subjects?.name ?? "—"} · {KIND_LABEL[u.kind]} · {formatBytes(u.size_bytes)}
-                </p>
-                <p className={`text-sm ${u.status === "failed" ? "text-bad" : u.status === "uploaded" ? "text-ok" : "text-ink-faint"}`}>
-                  {STATUS_LABEL[u.status]}
-                </p>
-              </li>
-            ))}
+            {recent.map((u) => {
+              const st = uploadStatus(u);
+              return (
+                <li key={u.id} className="border-b border-grid px-4 py-3 last:border-0">
+                  <p className="truncate font-bold">{u.original_name}</p>
+                  <p className="text-sm text-ink-soft">
+                    {u.subjects?.name ?? "—"} · {KIND_LABEL[u.kind]} · {formatBytes(u.size_bytes)}
+                  </p>
+                  <p className={`text-sm ${TONE[st.tone]}`} data-testid="upload-status">
+                    {st.label}
+                  </p>
+                  {st.detail && <p className="text-sm text-ink-soft">{st.detail}</p>}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

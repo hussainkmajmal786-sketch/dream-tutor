@@ -1,0 +1,11 @@
+node_modules
+.next
+cache
+test-results
+playwright-report
+tests
+e2e
+.env*
+!.env.example
+*.tsbuildinfo
+.git

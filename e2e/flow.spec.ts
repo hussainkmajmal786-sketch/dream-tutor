@@ -11,8 +11,8 @@ test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase stack (E2E_SUPABASE
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-test("new student signs in with a code, picks subjects, uploads a 12 MP photo privately", async ({ page }, info) => {
-  test.setTimeout(120_000);
+test("new student signs in, picks subjects, uploads a 12 MP photo privately, and sees it read", async ({ page }, info) => {
+  test.setTimeout(180_000);
   const email = `student-${Date.now()}@example.com`;
 
   // 12 MP JPEG, as a phone camera would produce, with a Malayalam filename.
@@ -72,6 +72,30 @@ test("new student signs in with a code, picks subjects, uploads a 12 MP photo pr
   const { data: jobs } = await admin.from("jobs").select("kind").eq("payload->>upload_id", up!.id);
   expect(jobs).toEqual([{ kind: "ingest_upload" }]);
 
+  // One worker pass (fake AI, real Postgres + Storage) reads the photo; Home updates.
+  execFileSync("npx", ["tsx", "worker/src/main.ts", "--once"], {
+    env: {
+      ...process.env,
+      AI_PROVIDER: "fake",
+      DATABASE_URL: process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54322/postgres",
+      SUPABASE_URL,
+      SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
+      WORKER_ID: "e2e",
+    },
+    stdio: "inherit",
+    timeout: 60_000,
+  });
+  await page.reload();
+  // Must be *visible*: streamed content sits in a hidden node until React reveals it.
+  const status = page.getByTestId("upload-status").first();
+  await expect(status).toBeVisible();
+  await expect(status).toHaveText("Read · 1 page");
+  await page.screenshot({ path: info.outputPath("home-after-reading.png") });
+  const { data: pageRows } = await admin.from("upload_pages").select("page_no, source").eq("upload_id", up!.id);
+  expect(pageRows).toEqual([{ page_no: 1, source: "ocr" }]);
+  const { count: chunkCount } = await admin.from("chunks").select("id", { count: "exact", head: true }).eq("upload_id", up!.id);
+  expect(chunkCount).toBeGreaterThan(0);
+
   // Another student cannot download or list it through the real Storage API.
   const other = `other-${Date.now()}@example.com`;
   const sb = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
@@ -85,4 +109,6 @@ test("new student signs in with a code, picks subjects, uploads a 12 MP photo pr
   expect(listed ?? []).toEqual([]);
   const { data: rows } = await sb.from("uploads").select("id");
   expect(rows).toEqual([]);
+  const { data: theirChunks } = await sb.from("chunks").select("id").eq("upload_id", up!.id);
+  expect(theirChunks).toEqual([]);
 });

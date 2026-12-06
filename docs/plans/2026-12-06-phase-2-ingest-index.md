@@ -136,6 +136,16 @@
   - a transient error → job queued again with `run_after` in the future
   - after 5 failed attempts → upload `failed` with a student-readable error
 
+#### Resuming at the daily OCR limit (as built)
+
+`extractPages(file, ocr, { maxOcrPages, fromPage })` reads text-layer pages for free and spends the student's remaining OCR budget (pages left in today's IST window, counted from `ai_usage`) on scanned pages. When the budget runs out it stops and returns `deferredFrom`, the first page it didn't read. In one transaction the job:
+- replaces pages and chunks with `page_no >= fromPage`
+- records usage
+- queues `ingest_upload {upload_id, from_page: deferredFrom}` with `run_after` set to the next IST midnight
+- marks the upload `deferred`, with `page_count` counting the pages read so far
+
+The resumed job starts at `from_page`, so pages already read are never read (or paid for) twice.
+
 ### Task 6: Syllabus import and library loader
 
 **Files:**
