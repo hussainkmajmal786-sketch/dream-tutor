@@ -1,38 +1,15 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { Client } from "pg";
+import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-// Runs the real migration + seed against a throwaway local Postgres database.
-// Connection: TEST_DATABASE_URL (a superuser), default postgres:postgres@localhost.
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres";
-const DB = `dream_tutor_test_${process.pid}`;
-const root = join(__dirname, "..", "..");
+import { asUser as asUserIn, createTestDb, newUser } from "./harness";
 
 let db: Client;
+let drop: () => Promise<void>;
 let A: string; // student A
 let B: string; // student B
 let subj1: string;
 let subj2: string;
 
-async function asUser<T>(uid: string | null, fn: (c: Client) => Promise<T>): Promise<T> {
-  await db.query("begin");
-  try {
-    await db.query(`set local role ${uid ? "authenticated" : "anon"}`);
-    await db.query("select set_config('request.jwt.claim.sub', $1, true)", [uid ?? ""]);
-    const out = await fn(db);
-    await db.query("commit");
-    return out;
-  } catch (e) {
-    await db.query("rollback");
-    throw e;
-  }
-}
-
-async function newUser(email: string): Promise<string> {
-  const r = await db.query("insert into auth.users (email) values ($1) returning id", [email]);
-  return r.rows[0].id;
-}
+const asUser = <T>(uid: string | null, fn: (c: Client) => Promise<T>) => asUserIn(db, uid, fn);
 
 async function storeObject(uid: string, name: string) {
   await asUser(uid, (c) =>
@@ -58,33 +35,15 @@ async function insertUpload(uid: string, subjectId: string, path = `${uid}/x/not
 }
 
 beforeAll(async () => {
-  const admin = new Client({ connectionString: ADMIN_URL });
-  await admin.connect();
-  await admin.query(`drop database if exists ${DB}`);
-  await admin.query(`create database ${DB}`);
-  await admin.end();
-
-  const url = new URL(ADMIN_URL);
-  url.pathname = `/${DB}`;
-  db = new Client({ connectionString: url.toString() });
-  await db.connect();
-  await db.query(readFileSync(join(__dirname, "auth-stub.sql"), "utf8"));
-  const migDir = join(root, "supabase", "migrations");
-  for (const f of readdirSync(migDir).sort()) await db.query(readFileSync(join(migDir, f), "utf8"));
-  await db.query(readFileSync(join(root, "supabase", "seed.sql"), "utf8"));
-
-  A = await newUser("a@example.com");
-  B = await newUser("b@example.com");
+  ({ db, drop } = await createTestDb("rls"));
+  A = await newUser(db, "a@example.com");
+  B = await newUser(db, "b@example.com");
   const s = await db.query("select id from subjects order by sort limit 2");
   [subj1, subj2] = s.rows.map((r) => r.id);
 });
 
 afterAll(async () => {
-  await db?.end();
-  const admin = new Client({ connectionString: ADMIN_URL });
-  await admin.connect();
-  await admin.query(`drop database if exists ${DB}`);
-  await admin.end();
+  await drop?.();
 });
 
 describe("profiles & subjects", () => {
@@ -228,5 +187,83 @@ describe("storage privacy", () => {
   it("notes bucket is private", async () => {
     const r = await db.query("select public from storage.buckets where id = 'notes'");
     expect(r.rows[0].public).toBe(false);
+  });
+});
+
+describe("indexed notes privacy (phase 2)", () => {
+  let uploadA: string;
+  let libSource: string;
+
+  beforeAll(async () => {
+    const r = await db.query("select id from uploads where user_id = $1 limit 1", [A]);
+    uploadA = r.rows[0].id;
+    // The worker writes these as a privileged role (no RLS).
+    await db.query(
+      "insert into upload_pages (upload_id, page_no, user_id, text, source, confidence, model) values ($1, 1, $2, 'my notes', 'ocr', 0.9, 'fake')",
+      [uploadA, A],
+    );
+    await db.query(
+      "insert into chunks (user_id, upload_id, subject_id, page_no, ord, content) values ($1, $2, $3, 1, 0, 'private chunk')",
+      [A, uploadA, subj1],
+    );
+    const lib = await db.query(
+      "insert into library_sources (subject_id, title, url, licence, attribution) values ($1, 'Timer', 'https://en.wikipedia.org/wiki/Timer', 'CC BY-SA 4.0', 'Wikipedia contributors') returning id",
+      [subj1],
+    );
+    libSource = lib.rows[0].id;
+    await db.query(
+      "insert into chunks (library_source_id, subject_id, ord, content) values ($1, $2, 0, 'library chunk')",
+      [libSource, subj1],
+    );
+    await db.query(
+      "insert into ai_usage (user_id, purpose, provider, model, input_tokens, output_tokens, units, cost_usd) values ($1, 'ocr', 'fake', 'fake', 10, 10, 1, 0.000001)",
+      [A],
+    );
+  });
+
+  it("owner reads own pages; B cannot", async () => {
+    const a = await asUser(A, (c) => c.query("select text from upload_pages"));
+    expect(a.rows).toEqual([{ text: "my notes" }]);
+    const b = await asUser(B, (c) => c.query("select text from upload_pages"));
+    expect(b.rowCount).toBe(0);
+  });
+
+  it("B sees only library chunks, A sees own + library", async () => {
+    const b = await asUser(B, (c) => c.query("select content from chunks order by content"));
+    expect(b.rows.map((r) => r.content)).toEqual(["library chunk"]);
+    const a = await asUser(A, (c) => c.query("select content from chunks order by content"));
+    expect(a.rows.map((r) => r.content)).toEqual(["library chunk", "private chunk"]);
+  });
+
+  it("students cannot write chunks, topics or library sources", async () => {
+    await expect(
+      asUser(A, (c) =>
+        c.query("insert into chunks (user_id, upload_id, subject_id, ord, content) values ($1, $2, $3, 0, 'x')", [A, uploadA, subj1]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      asUser(A, (c) => c.query("insert into topics (subject_id, code, title) values ($1, 'X1', 'x')", [subj1])),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("chunk must belong to exactly one of an upload or a library source", async () => {
+    await expect(
+      db.query("insert into chunks (user_id, subject_id, ord, content) values ($1, $2, 0, 'orphan')", [A, subj1]),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      db.query("insert into chunks (user_id, library_source_id, subject_id, ord, content) values ($1, $2, $3, 0, 'mixed')", [A, libSource, subj1]),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("usage is visible only to its owner", async () => {
+    const a = await asUser(A, (c) => c.query("select count(*)::int n from ai_usage"));
+    expect(a.rows[0].n).toBe(1);
+    const b = await asUser(B, (c) => c.query("select count(*)::int n from ai_usage"));
+    expect(b.rows[0].n).toBe(0);
+  });
+
+  it("uploads start as waiting to be read", async () => {
+    const r = await asUser(A, (c) => c.query("select distinct processing from uploads"));
+    expect(r.rows).toEqual([{ processing: "waiting" }]);
   });
 });

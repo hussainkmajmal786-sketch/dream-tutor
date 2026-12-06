@@ -11,6 +11,8 @@ do $$ begin
 end $$;
 
 create extension if not exists pgcrypto;
+create schema if not exists extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
 
 create schema auth;
 create table auth.users (
