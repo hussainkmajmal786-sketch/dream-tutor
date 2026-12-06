@@ -70,7 +70,7 @@
   - target 1200 characters, hard maximum 1600, 200 characters of overlap
   - splits at blank lines, then sentence ends, then spaces; never mid-word
   - chunks never span pages (so citations can say "your notes, p. 3")
-  - drops chunks with fewer than 40 non-space characters
+  - drops chunks with fewer than 20 non-space characters, so short formulas survive
 - `cosine(a, b)`. `mapTopic(vec, topics: {id; embedding}[], minScore = 0.55) → { topicId: string | null; score: number }`.
 - `istDayWindow(now) → { start: Date; end: Date }` (the IST midnight boundaries). `nextIstMidnight(now)`.
 - `costUsd(model, inputTokens, outputTokens)` from a price table that environment settings can override.

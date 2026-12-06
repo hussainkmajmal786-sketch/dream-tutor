@@ -10,7 +10,8 @@
     "test": "vitest run tests/unit",
     "test:db": "vitest run tests/db",
     "test:e2e": "playwright test --trace off",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:worker": "vitest run tests/worker"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
