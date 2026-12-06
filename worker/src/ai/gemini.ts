@@ -1,4 +1,4 @@
-import { PermanentError, TransientError, type Embedder, type EmbedKind, type Ocr, type OcrResult } from "./types";
+import { PermanentError, TransientError, type Embedder, type EmbedKind, type Ocr, type OcrResult, type Usage } from "./types";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const TIMEOUT_MS = 90_000;
@@ -144,5 +144,33 @@ export class GeminiEmbedder implements Embedder {
     // batchEmbedContents reports no token counts; estimate ~4 characters per token.
     const inputTokens = Math.ceil(texts.reduce((s, t) => s + t.length, 0) / 4);
     return { vectors, usage: { provider: "gemini", model: this.model, inputTokens, outputTokens: 0, units: texts.length } };
+  }
+}
+
+/** One text-in, JSON-out call (used by offline tools such as the syllabus drafter). */
+export async function geminiJson<T>(
+  { apiKey, model = "gemini-3.1-flash-lite", fetch: f = fetch }: Opts,
+  prompt: string,
+  schema: unknown,
+): Promise<{ data: T; usage: Usage }> {
+  const json = (await post(f, `${API}/${model}:generateContent`, apiKey, {
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: schema },
+  })) as GenerateResponse;
+  const u = json.usageMetadata ?? {};
+  const usage = {
+    provider: "gemini",
+    model,
+    inputTokens: u.promptTokenCount ?? 0,
+    outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),
+    units: 1,
+  };
+  const cand = json.candidates?.[0];
+  if (!cand || BLOCKED.has(cand.finishReason ?? "")) throw new PermanentError(`Gemini declined (${cand?.finishReason ?? "no candidate"})`);
+  const raw = cand.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  try {
+    return { data: JSON.parse(raw) as T, usage };
+  } catch {
+    throw new PermanentError("Gemini returned malformed JSON");
   }
 }

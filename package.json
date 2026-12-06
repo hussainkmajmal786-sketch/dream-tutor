@@ -12,7 +12,10 @@
     "test:e2e": "playwright test --trace off",
     "typecheck": "tsc --noEmit",
     "test:worker": "vitest run tests/worker",
-    "worker": "tsx worker/src/main.ts"
+    "worker": "tsx worker/src/main.ts",
+    "syllabus:draft": "tsx worker/scripts/extract-syllabus.mts",
+    "syllabus:import": "tsx worker/scripts/import-syllabus.mts",
+    "library:load": "tsx worker/scripts/load-library.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

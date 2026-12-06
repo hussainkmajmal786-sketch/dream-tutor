@@ -1,0 +1,25 @@
+{
+  "entries": [
+    { "subject_code": "PBECT404", "article": "Microcontroller" },
+    { "subject_code": "PBECT404", "article": "Intel 8051" },
+    { "subject_code": "PBECT404", "article": "Harvard architecture" },
+    { "subject_code": "PBECT404", "article": "Interrupt" },
+    { "subject_code": "PBECT404", "article": "Programmable interval timer" },
+    { "subject_code": "PBECT404", "article": "Universal asynchronous receiver-transmitter" },
+    { "subject_code": "PBECT404", "article": "Serial Peripheral Interface" },
+    { "subject_code": "PBECT404", "article": "I²C" },
+    { "subject_code": "PBECT404", "article": "Analog-to-digital converter" },
+    { "subject_code": "PBECT404", "article": "Pulse-width modulation" },
+    { "subject_code": "PBECT404", "article": "ARM Cortex-M" },
+    { "subject_code": "PEECT411", "article": "Transducer" },
+    { "subject_code": "PEECT411", "article": "Strain gauge" },
+    { "subject_code": "PEECT411", "article": "Thermocouple" },
+    { "subject_code": "PEECT412", "article": "Power electronics" },
+    { "subject_code": "PEECT412", "article": "Thyristor" },
+    { "subject_code": "PEECT412", "article": "Buck converter" },
+    { "subject_code": "PEECT412", "article": "Power inverter" },
+    { "subject_code": "PEECT413", "article": "Linear regression" },
+    { "subject_code": "PEECT413", "article": "Support vector machine" },
+    { "subject_code": "PEECT413", "article": "K-means clustering" }
+  ]
+}
