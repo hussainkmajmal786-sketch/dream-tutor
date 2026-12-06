@@ -29,7 +29,7 @@ test("login rejects a malformed email without a network round-trip to Supabase",
   await page.goto("/login");
   await page.getByLabel("Your email").fill("not-an-email");
   await page.getByRole("button", { name: "Send me a code" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveText("Enter a valid email address.");
+  await expect(page.locator("p[role=alert]")).toHaveText("Enter a valid email address.");
 });
 
 test("offline fallback page renders", async ({ page }) => {
