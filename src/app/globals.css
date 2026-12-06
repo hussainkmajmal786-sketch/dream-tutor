@@ -1,26 +1,70 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Dream Tutor — "drafting paper" system.
+   Paper with a faint grid, navy fountain-pen ink, one highlighter yellow. */
+@theme {
+  --color-paper: #eef2f7;
+  --color-grid: #d6deea;
+  --color-ink: #1b2a4a;
+  --color-ink-soft: #4a5874;
+  --color-ink-faint: #7f8aa0;
+  --color-marker: #f2dc4b;
+  --color-ok: #2f7d5b;
+  --color-bad: #b3261e;
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --radius-pill: 999px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-paper);
+  /* 24px drafting grid; drawn with CSS so it costs zero bytes on mobile data */
+  background-image:
+    linear-gradient(var(--color-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+/* Highlighter stroke: the one decorative mark in the system. */
+.marker {
+  background-image: linear-gradient(transparent 55%, var(--color-marker) 55%, var(--color-marker) 92%, transparent 92%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-inline: 0.1em;
+}
+
+:where(a, button, input, select, label):focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .field {
+    @apply block w-full rounded-md border-2 border-ink/25 bg-white px-3 py-3 text-base text-ink placeholder:text-ink-faint;
+  }
+  .field:focus {
+    @apply border-ink outline-none;
+  }
+  .btn-primary {
+    @apply inline-flex min-h-12 items-center justify-center rounded-md bg-ink px-5 font-bold text-paper disabled:opacity-60;
+  }
+  .btn-ghost {
+    @apply inline-flex min-h-12 items-center justify-center rounded-md px-5 font-bold text-ink underline decoration-2 underline-offset-4 disabled:opacity-60;
+  }
+  .sheet {
+    /* a solid paper sheet over the grid, for forms and lists */
+    @apply rounded-lg border border-grid bg-white;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

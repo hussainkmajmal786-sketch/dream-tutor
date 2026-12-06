@@ -17,7 +17,7 @@ export function LoginForm({ next }: { next: string | null }) {
         <>
           <input type="hidden" name="next" value={next ?? ""} />
           <label className="block">
-            <span className="text-sm text-slate-300">Your email</span>
+            <span className="text-sm text-ink-soft">Your email</span>
             <input
               name="email"
               type="email"
@@ -34,12 +34,12 @@ export function LoginForm({ next }: { next: string | null }) {
         </>
       ) : (
         <>
-          <p className="text-sm text-slate-300">
-            We sent a 6-digit code to <strong className="text-white">{state.email}</strong>. Type it here — no need to
+          <p className="text-sm text-ink-soft">
+            We sent a 6-digit code to <strong className="text-ink">{state.email}</strong>. Type it here — no need to
             open any link.
           </p>
           <label className="block">
-            <span className="text-sm text-slate-300">6-digit code</span>
+            <span className="text-sm text-ink-soft">6-digit code</span>
             <input
               name="code"
               inputMode="numeric"
@@ -60,7 +60,7 @@ export function LoginForm({ next }: { next: string | null }) {
         </>
       )}
       {state.error && (
-        <p role="alert" className="rounded-lg bg-rose-500/15 px-3 py-2 text-sm text-rose-200">
+        <p role="alert" className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">
           {state.error}
         </p>
       )}
