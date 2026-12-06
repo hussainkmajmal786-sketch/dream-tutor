@@ -51,7 +51,7 @@ Prices were checked on 2026-12-06 from search snippets of the vendors' pricing p
 | Use | Choice | Price used | Why |
 |---|---|---|---|
 | OCR, scripts, quizzes | Gemini 3.1 Flash-Lite, **paid tier** | $0.25 / 1M input tokens, $1.50 / 1M output tokens | Cheapest model that reads handwriting well. On the free tier Google may use the data to improve its products, which breaks "private notes", so paid tier only. Escalate to a bigger Flash model only for pages flagged low-confidence |
-| Embeddings | `multilingual-e5-small`, running on the worker | ₹0 | Free and good enough for retrieval over short chunks |
+| Embeddings | Gemini `gemini-embedding-001`, 768 dimensions (changed in Phase 2) | ~$0.15 / 1M tokens (≈ ₹15/month for the pilot) | Hugging Face was unreachable from the build environment, so the local e5 model couldn't be tested. This also keeps a ~100 MB model off the 512 MB worker. Same vendor and key as OCR |
 | TTS | Google Cloud TTS, en-IN WaveNet/Standard voices (ml-IN for the Manglish option, availability to confirm) | First 4M characters/month free, then $4 / 1M | Indian voices, a large free tier. Chirp 3 HD ($30 / 1M) is too expensive for v1 |
 
 Pilot estimate for 20 students × 30 days:
