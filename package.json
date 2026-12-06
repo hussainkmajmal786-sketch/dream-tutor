@@ -11,7 +11,8 @@
     "test:db": "vitest run tests/db",
     "test:e2e": "playwright test --trace off",
     "typecheck": "tsc --noEmit",
-    "test:worker": "vitest run tests/worker"
+    "test:worker": "vitest run tests/worker",
+    "worker": "tsx worker/src/main.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

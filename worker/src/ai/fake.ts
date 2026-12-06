@@ -19,6 +19,7 @@ function tokens(text: string): string[] {
 export class FakeEmbedder implements Embedder {
   readonly model = "fake";
   readonly dims = DIMS;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- same signature as the real embedder
   async embed(texts: string[], _kind: EmbedKind) {
     const vectors = texts.map((t) => {
       const v = new Array<number>(DIMS).fill(0);
